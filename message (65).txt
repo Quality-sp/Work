@@ -1,0 +1,93 @@
+if not game:IsLoaded() then game.Loaded:Wait() end
+repeat task.wait() until game.Players.LocalPlayer or game.Players.LocalPlayer.PlayerGui or workspace
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local Client = Players.LocalPlayer
+local raw_request = request
+local our_request = clonefunction(raw_request)
+local our_gethwid = clonefunction(gethwid)
+local ClientHwid = our_gethwid()
+local Passed = false
+
+local UrlData = "https://salmonxhub-default-rtdb.asia-southeast1.firebasedatabase.app/Keys/" .. (getgenv().Key or "Unknow") .. ".json"
+
+local OldNewC
+OldNewC = hookfunction(newcclosure, function(a)
+    if not Passed then 
+        Client:Kick('[Pow] Tamper Detect')
+        return 
+    end
+
+    return OldNewC(a)
+end)
+
+do
+    if isfunctionhooked(request) or isfunctionhooked(gethwid) then 
+        Client:Kick("[Pow] Tamper Detect")
+        return
+    end
+
+    if request ~= raw_request then 
+        Client:Kick("[Pow] Tamper Detect")
+        return
+    end
+end
+
+do 
+    local GetDataKey = our_request({
+        Url = UrlData,
+        Method = "GET",
+        Headers = {
+            ["Content-Type"] = "application/json",
+            ["PLEASE-DONT-CRACKME"] = "อย่าแครกผมเลยพี่"
+        }
+    })
+
+    if not GetDataKey.Body or GetDataKey.Body == "null" then 
+        Client:Kick("[Pow] Invaild Key")
+        return
+    end
+
+    local State, Response = pcall(function()
+        return HttpService:JSONDecode(GetDataKey.Body)
+    end)
+
+    if not State then 
+        Client:Kick("[Pow] Error While Authenticator")
+        return
+    end
+
+    if Response.hwid and Response.hwid ~= "" and Response.hwid ~= ClientHwid then 
+        Client:Kick("[Pow] Hwid Missmatch")
+        return
+    end
+
+    if tostring(Response.duration) ~= "-1" then
+        if os.time() >= (Response.startTime + Response.duration) then
+            Client:Kick("[Pow] Key Expired!")
+            return
+        end
+    end 
+
+    our_request({
+        Url = UrlData,
+        Method = "PATCH",
+        Headers = {
+            ["Content-Type"] = "application/json",
+            ["PLEASE-DONT-CRACKME"] = "อย่าแครกผมเลยพี่"
+        },
+        Body = HttpService:JSONEncode({
+            executionCount = Response.executionCount + 1,
+            active = true,
+            duration = Response.duration,
+            startTime = Response.active and Response.startTime or os.time(),
+            hwid = not Response.hwid and ClientHwid or Response.hwid,
+            usedBy = tostring(Client.UserId)
+        })
+    })
+end
+
+Passed = true
+
+-- สคริปมึงอีควาย
